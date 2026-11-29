@@ -313,7 +313,10 @@ img { max-width: 100%; }
 <script>
 (() => {
   "use strict";
-  const API = "https://site.api.espn.com/apis/site/v2/sports/soccer";
+  // site.web.api serves browsers; site.api often blocks them, so it is only a fallback.
+  const API_HOSTS = ["https://site.web.api.espn.com", "https://site.api.espn.com"];
+  let apiIdx = 0;
+  const API = "/apis/site/v2/sports/soccer";
   const LEAGUES = [
     { slug: "tur.1", name: "Süper Lig", country: "Türkiye" },
     { slug: "uefa.champions", name: "Şampiyonlar Ligi", country: "Avrupa" },
@@ -488,7 +491,20 @@ img { max-width: 100%; }
   const isLive = (m) => m.state === "in";
 
   /* ---------- data ---------- */
-  async function getJSON(url, timeout = 12000) {
+  async function getJSON(path) {
+    let lastErr;
+    for (let i = 0; i < API_HOSTS.length; i++) {
+      const idx = (apiIdx + i) % API_HOSTS.length;
+      try {
+        const data = await fetchJSON(API_HOSTS[idx] + path);
+        apiIdx = idx;
+        return data;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr;
+  }
+
+  async function fetchJSON(url, timeout = 12000) {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), timeout);
     try {
